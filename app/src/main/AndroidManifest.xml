@@ -6,7 +6,8 @@
     <application
         android:name=".SCMWalletApp"
         android:allowBackup="false"
-        android:label="SCM Wallet"
+        android:label="SultanCoin Wallet"
+        android:icon="@drawable/ic_scm_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
