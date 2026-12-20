@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
+import androidx.compose.material.navigation.ModalBottomSheetLayout
+import androidx.compose.material.navigation.rememberBottomSheetNavigator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +55,9 @@ class MainActivity : ComponentActivity() {
         AppKit.register(this)
         setContent {
             MaterialTheme {
-                val sheetState = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
-                val bottomSheetNavigator = androidx.compose.material.navigation.BottomSheetNavigator(sheetState)
+                val bottomSheetNavigator = rememberBottomSheetNavigator()
                 val navController = rememberNavController(bottomSheetNavigator)
-                ModalBottomSheetLayout(sheetState = sheetState, sheetContent = { bottomSheetNavigator.sheetContent() }) {
+                ModalBottomSheetLayout(bottomSheetNavigator) {
                     NavHost(navController, startDestination = "home") {
                         composable("home") {
                             WalletApp(
