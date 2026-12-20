@@ -1,32 +1,27 @@
 package com.sultan.scmwallet
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Button
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ModalBottomSheetValue
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberModalBottomSheetState
-import androidx.compose.material.navigation.BottomSheetNavigator
-import androidx.compose.material.navigation.ModalBottomSheetLayout
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,48 +29,55 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import com.reown.appkit.client.AppKit
+import com.reown.appkit.client.Modal
+import com.reown.appkit.client.models.request.Request as WalletRequest
 import com.reown.appkit.ui.appKitGraph
 import com.reown.appkit.ui.openAppKit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val Navy = Color(0xFF14213D)
+private val Blue = Color(0xFF2457D6)
+private val Canvas = Color(0xFFF4F6FA)
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         AppKit.register(this)
-
         setContent {
             MaterialTheme {
-                val sheetState = rememberModalBottomSheetState(
-                    initialValue = ModalBottomSheetValue.Hidden,
-                    skipHalfExpanded = true
-                )
-                val bottomSheetNavigator = BottomSheetNavigator(sheetState)
+                val sheetState = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
+                val bottomSheetNavigator = androidx.compose.material.navigation.BottomSheetNavigator(sheetState)
                 val navController = rememberNavController(bottomSheetNavigator)
-
-                ModalBottomSheetLayout(
-                    bottomSheetNavigator = bottomSheetNavigator,
-                    sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-                ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = "wallet_home"
-                    ) {
-                        composable("wallet_home") {
-                            WalletHome(
+                ModalBottomSheetLayout(bottomSheetNavigator = bottomSheetNavigator) {
+                    NavHost(navController, startDestination = "home") {
+                        composable("home") {
+                            WalletApp(
                                 onConnect = {
-                                    navController.openAppKit(
-                                        shouldOpenChooseNetwork = false,
-                                        onError = { error ->
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                error.toString(),
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
+                                    navController.openAppKit(shouldOpenChooseNetwork = false) { error ->
+                                        Toast.makeText(this@MainActivity, error.toString(), Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                onOpenUrl = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+                                onCopy = { value ->
+                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("SCM Wallet", value))
+                                    Toast.makeText(this@MainActivity, "Copied", Toast.LENGTH_SHORT).show()
+                                },
+                                onSend = { address, amount, token, done ->
+                                    sendTransaction(address, amount, token, done)
+                                },
+                                onDisconnect = {
+                                    AppKit.disconnect(
+                                        onSuccess = { Toast.makeText(this, "Wallet disconnected", Toast.LENGTH_SHORT).show() },
+                                        onError = { Toast.makeText(this, it.message ?: "Disconnect failed", Toast.LENGTH_LONG).show() }
                                     )
                                 }
                             )
@@ -85,8 +87,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-
         handleWalletDeepLink(intent)
+    }
+
+    private fun sendTransaction(to: String, amount: String, token: String, done: (String) -> Unit) {
+        lifecycleScope.launch {
+            try {
+                val account = withContext(Dispatchers.IO) { AppKit.getAccount() }
+                    ?: error("Connect a wallet first.")
+                require(account.chain.id == BscService.CHAIN_ID) { "Switch your wallet to BNB Smart Chain (Chain ID 56)." }
+                require(to.matches(Regex("^0x[a-fA-F0-9]{40}$"))) { "Enter a valid recipient address." }
+                require(amount.toBigDecimal() > java.math.BigDecimal.ZERO) { "Amount must be greater than zero." }
+                val tx = if (token == "BNB") {
+                    JSONObject().put("from", account.address).put("to", to).put("value", "0x" + BscService.toWei(amount))
+                } else {
+                    JSONObject().put("from", account.address).put("to", BscService.SCM_ADDRESS)
+                        .put("data", BscService.encodeScmTransfer(to, amount))
+                }
+                val params = JSONArray().put(tx).toString()
+                AppKit.request(
+                    WalletRequest(method = "eth_sendTransaction", params = params, chainId = BscService.CHAIN_ID),
+                    onSuccess = { done("Transaction request sent. Confirm it in your connected wallet.") },
+                    onError = { done("Wallet request failed: ${it.message ?: "Unknown error"}") }
+                )
+            } catch (e: Exception) {
+                done(e.message ?: "Unable to prepare transaction.")
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -100,11 +127,7 @@ class MainActivity : ComponentActivity() {
         if (data.contains("wc_ev")) {
             AppKit.handleDeepLink(data) { error ->
                 lifecycleScope.launch(Dispatchers.Main) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        error.toString(),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(this@MainActivity, error.toString(), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -117,70 +140,184 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun WalletHome(onConnect: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color(0xFFF5F7FB)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "SultanCoin Wallet",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF17233B)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "BNB Smart Chain  •  Chain ID 56",
-                color = Color(0xFF667085),
-                fontSize = 14.sp
-            )
-            Spacer(modifier = Modifier.height(28.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                elevation = 3.dp,
-                backgroundColor = Color.White
+private fun WalletApp(
+    onConnect: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    onSend: (String, String, String, (String) -> Unit) -> Unit,
+    onDisconnect: () -> Unit
+) {
+    var page by remember { mutableStateOf("Home") }
+    var address by remember { mutableStateOf<String?>(null) }
+    var chain by remember { mutableStateOf("Not connected") }
+    var bnb by remember { mutableStateOf("—") }
+    var scm by remember { mutableStateOf("—") }
+    var loading by remember { mutableStateOf(false) }
+    var recipient by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var token by remember { mutableStateOf("SCM") }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refresh() {
+        loading = true
+        try {
+            val account = withContext(Dispatchers.IO) { AppKit.getAccount() }
+            address = account?.address
+            chain = account?.chain?.id ?: "Not connected"
+            if (account != null && account.chain.id == BscService.CHAIN_ID) {
+                val balances = withContext(Dispatchers.IO) {
+                    Pair(BscService.getBnbBalance(account.address), BscService.getScmBalance(account.address))
+                }
+                bnb = balances.first
+                scm = balances.second
+            } else {
+                bnb = "—"
+                scm = "—"
+            }
+        } catch (e: Exception) {
+            message = e.message ?: "Unable to load wallet data."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(700)
+        refresh()
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().background(Navy).padding(horizontal = 22.dp, vertical = 20.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Wallet not connected",
-                        color = Color(0xFF344054),
-                        fontSize = 17.sp
-                    )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Button(
-                        onClick = onConnect,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            backgroundColor = Color(0xFF2457D6),
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text("Connect Wallet", modifier = Modifier.padding(vertical = 5.dp))
+                Text("SCM WALLET", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("SultanCoin on BNB Smart Chain", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Chain ID 56  •  Non-custodial wallet interface", color = Color(0xFFCCD6EA), fontSize = 12.sp)
+            }
+            Row(Modifier.fillMaxWidth().background(Color.White), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("Home", "Send", "Receive", "Activity", "Settings").forEach { item ->
+                    TextButton(onClick = { page = item }) {
+                        Text(item, color = if (page == item) Blue else Color.DarkGray, fontSize = 12.sp)
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(22.dp))
-            Text("SCM Balance: —", color = Color(0xFF17233B), fontSize = 19.sp)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("BNB Balance: —", color = Color(0xFF17233B), fontSize = 19.sp)
-            Spacer(modifier = Modifier.height(22.dp))
-            Text(
-                text = "Connect a wallet to continue. Never enter your seed phrase or private key in this app.",
-                color = Color(0xFF667085),
-                fontSize = 12.sp
-            )
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (page) {
+                    "Home" -> {
+                        CardBlock {
+                            Text("Wallet", color = Color.Gray, fontSize = 13.sp)
+                            Text(address?.let { it.take(8) + "..." + it.takeLast(6) } ?: "Wallet not connected", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Network: $chain", color = if (chain == BscService.CHAIN_ID) Color(0xFF16834A) else Color.Gray, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onConnect, colors = ButtonDefaults.buttonColors(backgroundColor = Blue)) { Text(if (address == null) "Connect Wallet" else "Wallet options", color = Color.White) }
+                                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Refresh") }
+                            }
+                            if (address != null) TextButton(onClick = { onCopy(address!!) }) { Text("Copy address") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CardBlock(Modifier.weight(1f)) { Text("BNB", color = Color.Gray); Text(bnb, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                            CardBlock(Modifier.weight(1f)) { Text("SCM", color = Color.Gray); Text(scm, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        CardBlock {
+                            Text("SCM Token", color = Navy, fontWeight = FontWeight.Bold)
+                            Text(BscService.SCM_ADDRESS, fontSize = 11.sp, color = Color.DarkGray)
+                            TextButton(onClick = { onCopy(BscService.SCM_ADDRESS) }) { Text("Copy contract address") }
+                            TextButton(onClick = { onOpenUrl("${BscService.EXPLORER}/token/${BscService.SCM_ADDRESS}") }) { Text("View token on BscScan") }
+                        }
+                    }
+                    "Send" -> {
+                        CardBlock {
+                            Text("Send assets", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Transactions are signed in your connected wallet. Check the recipient and network before confirming.", color = Color.Gray, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(value = recipient, onValueChange = { recipient = it }, label = { Text("Recipient address") }, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("SCM", "BNB").forEach { choice ->
+                                    FilterChipLike(choice, token == choice) { token = choice }
+                                }
+                            }
+                            OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount ($token)") }, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = { onSend(recipient.trim(), amount.trim(), token) { message = it } },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(backgroundColor = Blue)
+                            ) { Text("Review & send in wallet", color = Color.White) }
+                            if (message.isNotBlank()) Text(message, color = Navy, fontSize = 12.sp)
+                        }
+                    }
+                    "Receive" -> {
+                        CardBlock {
+                            Text("Receive assets", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            if (address == null) {
+                                Text("Connect your wallet to display your receiving address and QR code.")
+                                Button(onClick = onConnect) { Text("Connect wallet") }
+                            } else {
+                                Text("Your BNB Smart Chain address", color = Color.Gray)
+                                Text(address!!, color = Navy, fontSize = 12.sp)
+                                val qr = remember(address) { makeQr(address!!) }
+                                if (qr != null) Image(qr.asImageBitmap(), contentDescription = "Wallet address QR code", modifier = Modifier.size(210.dp).align(Alignment.CenterHorizontally))
+                                Button(onClick = { onCopy(address!!) }, modifier = Modifier.fillMaxWidth()) { Text("Copy address") }
+                                Text("Only send assets on BNB Smart Chain to this address.", color = Color(0xFFB54708), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    "Activity" -> {
+                        CardBlock {
+                            Text("Transaction activity", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Full on-chain history is available in BscScan for the connected address.", color = Color.Gray, fontSize = 13.sp)
+                            if (address != null) Button(onClick = { onOpenUrl("${BscService.EXPLORER}/address/$address") }) { Text("Open wallet history on BscScan") }
+                            else Text("Connect a wallet to view its activity.")
+                        }
+                    }
+                    "Settings" -> {
+                        CardBlock {
+                            Text("Settings & security", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Network: BNB Smart Chain (56)")
+                            Text("SCM contract: ${BscService.SCM_ADDRESS}", fontSize = 11.sp)
+                            Text("This app does not store private keys or recovery phrases.", color = Color(0xFF16834A), fontSize = 12.sp)
+                            Text("Never share your seed phrase, private key, or wallet approval with anyone.")
+                            Button(onClick = onDisconnect, enabled = address != null, modifier = Modifier.fillMaxWidth()) { Text("Disconnect wallet") }
+                        }
+                    }
+                }
+                if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                if (message.isNotBlank() && page != "Send") Text(message, color = Color(0xFFB42318), fontSize = 12.sp)
+            }
         }
     }
+}
+
+@Composable
+private fun CardBlock(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), elevation = 2.dp, backgroundColor = Color.White) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+    }
+}
+
+@Composable
+private fun FilterChipLike(label: String, selected: Boolean, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, colors = ButtonDefaults.outlinedButtonColors(
+        backgroundColor = if (selected) Color(0xFFE8EEFF) else Color.White,
+        contentColor = if (selected) Blue else Color.DarkGray
+    )) { Text(label) }
+}
+
+private fun makeQr(value: String): Bitmap? = try {
+    val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 480, 480)
+    Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888).also { bitmap ->
+        for (x in 0 until 480) for (y in 0 until 480) {
+            bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        }
+    }
+} catch (_: Exception) {
+    null
 }
