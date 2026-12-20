@@ -1,6 +1,7 @@
 package com.sultan.scmwallet
 
 import android.app.Application
+import android.util.Log
 import com.reown.android.Core
 import com.reown.android.CoreClient
 import com.reown.android.relay.ConnectionType
@@ -21,14 +22,20 @@ class SCMWalletApp : Application() {
         )
 
         CoreClient.initialize(
-            projectId = BuildConfig.REOWN_PROJECT_ID,
-            connectionType = ConnectionType.AUTOMATIC,
-            application = this,
-            metaData = metadata
-        )
+            this,
+            BuildConfig.REOWN_PROJECT_ID,
+            metadata,
+            ConnectionType.AUTOMATIC,
+            null,
+            null,
+            null,
+            true
+        ) { error ->
+            Log.e("SCMWallet", "Reown Core initialization failed: $error")
+        }
 
         AppKit.initialize(Modal.Params.Init(core = CoreClient)) { error ->
-            android.util.Log.e("SCMWallet", "Reown initialization failed", error.throwable)
+            Log.e("SCMWallet", "Reown AppKit initialization failed: $error")
         }
 
         AppKitChainsPresets.ethChains["56"]?.let { bsc ->
