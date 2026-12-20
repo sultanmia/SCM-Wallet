@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
                                         onError = { error ->
                                             Toast.makeText(
                                                 this@MainActivity,
-                                                error.throwable.message ?: "Wallet connection error",
+                                                error.toString(),
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         }
@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 lifecycleScope.launch(Dispatchers.Main) {
                     Toast.makeText(
                         this@MainActivity,
-                        error.throwable.message ?: "Could not complete wallet connection",
+                        error.toString(),
                         Toast.LENGTH_LONG
                     ).show()
                 }
