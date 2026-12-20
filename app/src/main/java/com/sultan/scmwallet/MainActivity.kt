@@ -45,9 +45,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Navy = Color(0xFF14213D)
-private val Blue = Color(0xFF2457D6)
-private val Canvas = Color(0xFFF4F6FA)
+private val Navy = Color(0xFF123B32)
+private val Blue = Color(0xFF168568)
+private val Canvas = Color(0xFFF2F7F3)
+private val Gold = Color(0xFFE5B84B)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -193,10 +194,18 @@ private fun WalletApp(
             Column(
                 modifier = Modifier.fillMaxWidth().background(Navy).padding(horizontal = 22.dp, vertical = 20.dp)
             ) {
-                Text("SCM WALLET", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("SultanCoin on BNB Smart Chain", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("Chain ID 56  •  Non-custodial wallet interface", color = Color(0xFFCCD6EA), fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(42.dp).background(Gold, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Text("S", color = Navy, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Column {
+                        Text("SULTANCOIN", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("SCM WALLET", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Your wallet on BNB Smart Chain", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Chain ID 56  •  Non-custodial wallet", color = Color(0xFFD1E5DC), fontSize = 12.sp)
             }
             Row(Modifier.fillMaxWidth().background(Color.White), horizontalArrangement = Arrangement.SpaceEvenly) {
                 listOf("Home", "Send", "Receive", "Activity", "Settings").forEach { item ->
@@ -212,7 +221,7 @@ private fun WalletApp(
                 when (page) {
                     "Home" -> {
                         CardBlock {
-                            Text("Wallet", color = Color.Gray, fontSize = 13.sp)
+                            Text("My Wallet", color = Color.Gray, fontSize = 13.sp)
                             Text(address?.let { it.take(8) + "..." + it.takeLast(6) } ?: "Wallet not connected", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Network: $chain", color = if (chain == BscService.CHAIN_ID) Color(0xFF16834A) else Color.Gray, fontSize = 12.sp)
                             Spacer(Modifier.height(8.dp))
@@ -235,7 +244,7 @@ private fun WalletApp(
                     }
                     "Send" -> {
                         CardBlock {
-                            Text("Send assets", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Send SCM / BNB", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text("Transactions are signed in your connected wallet. Check the recipient and network before confirming.", color = Color.Gray, fontSize = 12.sp)
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = recipient, onValueChange = { recipient = it }, label = { Text("Recipient address") }, modifier = Modifier.fillMaxWidth())
@@ -257,7 +266,7 @@ private fun WalletApp(
                     }
                     "Receive" -> {
                         CardBlock {
-                            Text("Receive assets", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Receive SCM / BNB", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             if (address == null) {
                                 Text("Connect your wallet to display your receiving address and QR code.")
                                 Button(onClick = onConnect) { Text("Connect wallet") }
@@ -273,7 +282,7 @@ private fun WalletApp(
                     }
                     "Activity" -> {
                         CardBlock {
-                            Text("Transaction activity", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Wallet activity", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text("Full on-chain history is available in BscScan for the connected address.", color = Color.Gray, fontSize = 13.sp)
                             if (address != null) Button(onClick = { onOpenUrl("${BscService.EXPLORER}/address/$address") }) { Text("Open wallet history on BscScan") }
                             else Text("Connect a wallet to view its activity.")
@@ -281,7 +290,7 @@ private fun WalletApp(
                     }
                     "Settings" -> {
                         CardBlock {
-                            Text("Settings & security", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Wallet settings & security", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text("Network: BNB Smart Chain (56)")
                             Text("SCM contract: ${BscService.SCM_ADDRESS}", fontSize = 11.sp)
                             Text("This app does not store private keys or recovery phrases.", color = Color(0xFF16834A), fontSize = 12.sp)
