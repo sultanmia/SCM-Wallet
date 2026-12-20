@@ -59,4 +59,6 @@ dependencies {
     implementation(platform("com.reown:android-bom:1.6.17"))
     implementation("com.reown:android-core")
     implementation("com.reown:appkit")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3")
 }
