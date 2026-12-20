@@ -22,17 +22,18 @@ class SCMWalletApp : Application() {
         )
 
         CoreClient.initialize(
-            this,
-            BuildConfig.REOWN_PROJECT_ID,
-            metadata,
-            ConnectionType.AUTOMATIC,
-            null,
-            null,
-            null,
-            true
-        ) { error ->
-            Log.e("SCMWallet", "Reown Core initialization failed: $error")
-        }
+            application = this,
+            projectId = BuildConfig.REOWN_PROJECT_ID,
+            metaData = metadata,
+            connectionType = ConnectionType.AUTOMATIC,
+            relay = null,
+            keyServerUrl = null,
+            networkClientTimeout = null,
+            telemetryEnabled = true,
+            onError = { error ->
+                Log.e("SCMWallet", "Reown Core initialization failed: $error")
+            }
+        )
 
         AppKit.initialize(Modal.Params.Init(core = CoreClient)) { error ->
             Log.e("SCMWallet", "Reown AppKit initialization failed: $error")
