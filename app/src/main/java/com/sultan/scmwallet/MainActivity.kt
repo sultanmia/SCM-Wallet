@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 val sheetState = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
                 val bottomSheetNavigator = androidx.compose.material.navigation.BottomSheetNavigator(sheetState)
                 val navController = rememberNavController(bottomSheetNavigator)
-                ModalBottomSheetLayout(bottomSheetNavigator = bottomSheetNavigator) {
+                ModalBottomSheetLayout(sheetState = sheetState, sheetContent = { bottomSheetNavigator.sheetContent() }) {
                     NavHost(navController, startDestination = "home") {
                         composable("home") {
                             WalletApp(
@@ -76,8 +76,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onDisconnect = {
                                     AppKit.disconnect(
-                                        onSuccess = { Toast.makeText(this, "Wallet disconnected", Toast.LENGTH_SHORT).show() },
-                                        onError = { Toast.makeText(this, it.message ?: "Disconnect failed", Toast.LENGTH_LONG).show() }
+                                        onSuccess = { Toast.makeText(this@MainActivity, "Wallet disconnected", Toast.LENGTH_SHORT).show() },
+                                        onError = { Toast.makeText(this@MainActivity, it.message ?: "Disconnect failed", Toast.LENGTH_LONG).show() }
                                     )
                                 }
                             )
@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                 val params = JSONArray().put(tx).toString()
                 AppKit.request(
                     WalletRequest(method = "eth_sendTransaction", params = params, chainId = BscService.CHAIN_ID),
-                    onSuccess = { done("Transaction request sent. Confirm it in your connected wallet.") },
+                    onSuccess = { _: com.reown.appkit.client.models.request.SentRequestResult -> done("Transaction request sent. Confirm it in your connected wallet.") },
                     onError = { done("Wallet request failed: ${it.message ?: "Unknown error"}") }
                 )
             } catch (e: Exception) {
