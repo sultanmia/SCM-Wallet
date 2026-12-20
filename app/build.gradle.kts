@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.sultan.scmwallet"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.sultan.scmwallet"
