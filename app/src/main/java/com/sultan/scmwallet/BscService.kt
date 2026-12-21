@@ -36,14 +36,20 @@ object BscService {
             if (!response.isSuccessful) error("BNB Smart Chain RPC error: HTTP ${response.code}")
             val body = response.body?.string() ?: error("Empty RPC response")
             val result = JSONObject(body)
-            if (result.has("error")) error(result.getJSONObject("error").optString("message", "RPC request failed"))
-            return result.optString("result")
+            if (result.has("error") && !result.isNull("error")) {
+                val rpcError = result.optJSONObject("error")
+                error(rpcError?.optString("message")?.takeIf { !it.isNullOrBlank() } ?: "RPC request failed")
+            }
+            require(result.optString("jsonrpc") == "2.0") { "Invalid RPC response version." }
+            val value = result.optString("result")
+            require(value.matches(Regex("^0x[0-9a-fA-F]+$"))) { "Invalid RPC result quantity." }
+            return value
         }
     }
 
     fun getBnbBalance(address: String): String {
         val result = rpc("eth_getBalance", JSONArray().put(address).put("latest"))
-        val wei = BigInteger(result.removePrefix("0x").ifBlank { "0" }, 16)
+        val wei = parseHexQuantity(result)
         return BigDecimal(wei).divide(BigDecimal.TEN.pow(18)).stripTrailingZeros().toPlainString()
     }
 
@@ -51,8 +57,13 @@ object BscService {
         val clean = address.removePrefix("0x").lowercase().padStart(64, '0')
         val data = "0x70a08231$clean"
         val result = rpc("eth_call", JSONArray().put(JSONObject().put("to", SCM_ADDRESS).put("data", data)).put("latest"))
-        val raw = BigInteger(result.removePrefix("0x").ifBlank { "0" }, 16)
+        val raw = parseHexQuantity(result)
         return BigDecimal(raw).divide(BigDecimal.TEN.pow(18)).stripTrailingZeros().toPlainString()
+    }
+
+    internal fun parseHexQuantity(value: String): BigInteger {
+        require(value.matches(Regex("^0x[0-9a-fA-F]+$"))) { "Invalid RPC result quantity." }
+        return BigInteger(value.substring(2), 16)
     }
 
     // Reject precision beyond 18 decimals instead of silently rounding a transfer down.
