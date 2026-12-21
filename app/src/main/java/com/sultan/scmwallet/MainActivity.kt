@@ -127,12 +127,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleWalletDeepLink(intent: Intent?) {
-        val data = intent?.dataString ?: return
-        if (data.contains("wc_ev")) {
-            AppKit.handleDeepLink(data) { error ->
-                lifecycleScope.launch(Dispatchers.Main) {
-                    Toast.makeText(this@MainActivity, error.toString(), Toast.LENGTH_LONG).show()
-                }
+        val uri = intent?.data ?: return
+        // Only accept callbacks addressed to this app's registered WalletConnect scheme.
+        if (uri.scheme != "scmwallet-wc" || !uri.toString().contains("wc_ev")) return
+
+        AppKit.handleDeepLink(uri.toString()) { error ->
+            lifecycleScope.launch(Dispatchers.Main) {
+                Toast.makeText(this@MainActivity, error.toString(), Toast.LENGTH_LONG).show()
             }
         }
     }
