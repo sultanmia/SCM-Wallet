@@ -1,0 +1,47 @@
+package com.sultan.scmwallet
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class BscServiceTest {
+    @Test
+    fun convertsSmallestScmUnitToWei() {
+        assertEquals("1", BscService.toWei("0.000000000000000001"))
+    }
+
+    @Test
+    fun acceptsExactlyEighteenDecimalPlaces() {
+        assertEquals("de0b6b3a7640000", BscService.toWei("1.000000000000000000"))
+    }
+
+    @Test
+    fun rejectsMoreThanEighteenSignificantDecimalPlaces() {
+        assertThrows(ArithmeticException::class.java) {
+            BscService.toWei("1.0000000000000000011")
+        }
+    }
+
+    @Test
+    fun rejectsZeroAndNegativeAmounts() {
+        assertThrows(IllegalArgumentException::class.java) { BscService.toWei("0") }
+        assertThrows(IllegalArgumentException::class.java) { BscService.toWei("-1") }
+    }
+
+    @Test
+    fun encodesScmTransferWithExpectedRecipientAndAmount() {
+        val recipient = "0x1111111111111111111111111111111111111111"
+        val data = BscService.encodeScmTransfer(recipient, "1")
+        assertEquals(138, data.length)
+        assertEquals("0xa9059cbb", data.substring(0, 10))
+        assertEquals(recipient.removePrefix("0x"), data.substring(34, 74))
+        assertEquals("1".padStart(64, '0'), data.substring(74))
+    }
+
+    @Test
+    fun rejectsInvalidRecipientAddress() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BscService.encodeScmTransfer("0x1234", "1")
+        }
+    }
+}
