@@ -34,7 +34,7 @@ class BscServiceTest {
         val data = BscService.encodeScmTransfer(recipient, "1")
         assertEquals(138, data.length)
         assertEquals("0xa9059cbb", data.substring(0, 10))
-        assertEquals(recipient.removePrefix("0x"), data.substring(10, 74))
+        assertEquals(recipient.removePrefix("0x"), data.substring(34, 74))
         assertEquals("1".padStart(64, '0'), data.substring(74))
     }
 
