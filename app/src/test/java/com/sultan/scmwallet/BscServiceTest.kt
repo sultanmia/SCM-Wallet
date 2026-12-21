@@ -6,6 +6,19 @@ import org.junit.Test
 
 class BscServiceTest {
     @Test
+    fun parsesValidRpcHexQuantity() {
+        assertEquals(java.math.BigInteger("1000000000000000000"), BscService.parseHexQuantity("0xde0b6b3a7640000"))
+        assertEquals(java.math.BigInteger.ZERO, BscService.parseHexQuantity("0x0"))
+    }
+
+    @Test
+    fun rejectsMalformedRpcHexQuantity() {
+        assertThrows(IllegalArgumentException::class.java) { BscService.parseHexQuantity("0x") }
+        assertThrows(IllegalArgumentException::class.java) { BscService.parseHexQuantity("100") }
+        assertThrows(IllegalArgumentException::class.java) { BscService.parseHexQuantity("0xzz") }
+    }
+
+    @Test
     fun convertsSmallestScmUnitToWei() {
         assertEquals("1", BscService.toWei("0.000000000000000001"))
     }
