@@ -112,6 +112,8 @@ class MainActivity : ComponentActivity() {
                     onSuccess = { _: com.reown.appkit.client.models.request.SentRequestResult -> done("Transaction request sent. Confirm it in your connected wallet.") },
                     onError = { done("Wallet request failed: ${it.message ?: "Unknown error"}") }
                 )
+            } catch (e: ArithmeticException) {
+                done("Amount supports up to 18 decimal places. No transaction was sent.")
             } catch (e: Exception) {
                 done(e.message ?: "Unable to prepare transaction.")
             }
