@@ -8,7 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.BigInteger
-import java.math.RoundingMode
 import java.util.concurrent.TimeUnit
 
 object BscService {
@@ -56,14 +55,21 @@ object BscService {
         return BigDecimal(raw).divide(BigDecimal.TEN.pow(18)).stripTrailingZeros().toPlainString()
     }
 
-    fun toWei(amount: String): String =
-        BigDecimal(amount).movePointRight(18).setScale(0, RoundingMode.DOWN).toBigIntegerExact().toString(16)
+    // Reject precision beyond 18 decimals instead of silently rounding a transfer down.
+    fun toWei(amount: String): String {
+        val value = BigDecimal(amount)
+        require(value > BigDecimal.ZERO) { "Amount must be greater than zero." }
+        val units = value.movePointRight(18).toBigIntegerExact()
+        return units.toString(16)
+    }
 
     fun encodeScmTransfer(to: String, amount: String): String {
         val recipient = to.removePrefix("0x").lowercase()
         require(recipient.matches(Regex("[0-9a-f]{40}"))) { "Enter a valid BNB Smart Chain address." }
-        val units = BigDecimal(amount).movePointRight(18).setScale(0, RoundingMode.DOWN).toBigIntegerExact()
-        require(units > BigInteger.ZERO) { "Amount must be greater than zero." }
+        val units = BigDecimal(amount).let { value ->
+            require(value > BigDecimal.ZERO) { "Amount must be greater than zero." }
+            value.movePointRight(18).toBigIntegerExact()
+        }
         return "0xa9059cbb" + recipient.padStart(64, '0') + units.toString(16).padStart(64, '0')
     }
 }
