@@ -57,4 +57,18 @@ class BscServiceTest {
             BscService.encodeScmTransfer("0x1234", "1")
         }
     }
+    @Test
+    fun rejectsScmTransferAmountsWithExcessPrecision() {
+        assertThrows(ArithmeticException::class.java) {
+            BscService.encodeScmTransfer("0x1111111111111111111111111111111111111111", "0.0000000000000000001")
+        }
+    }
+
+    @Test
+    fun rejectsZeroScmTransferAmount() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BscService.encodeScmTransfer("0x1111111111111111111111111111111111111111", "0")
+        }
+    }
+
 }
