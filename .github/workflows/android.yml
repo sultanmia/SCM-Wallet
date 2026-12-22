@@ -29,7 +29,25 @@ jobs:
         run: gradle :app:testDebugUnitTest
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug
+        env:
+          SCM_KEYSTORE_BASE64: ${{ secrets.SCM_KEYSTORE_BASE64 }}
+          SCM_STORE_PASSWORD: ${{ secrets.SCM_STORE_PASSWORD }}
+          SCM_KEY_ALIAS: ${{ secrets.SCM_KEY_ALIAS }}
+          SCM_KEY_PASSWORD: ${{ secrets.SCM_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SCM_KEYSTORE_BASE64" ]; then
+            test -n "$SCM_STORE_PASSWORD" && test -n "$SCM_KEY_ALIAS" && test -n "$SCM_KEY_PASSWORD"
+            echo "$SCM_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/scm-wallet-signing.jks"
+            gradle \
+              -PSCM_KEYSTORE_PATH="$RUNNER_TEMP/scm-wallet-signing.jks" \
+              -PSCM_STORE_PASSWORD="$SCM_STORE_PASSWORD" \
+              -PSCM_KEY_ALIAS="$SCM_KEY_ALIAS" \
+              -PSCM_KEY_PASSWORD="$SCM_KEY_PASSWORD" \
+              :app:assembleDebug
+          else
+            echo "::warning::Signing secrets are not configured; this APK uses the runner's temporary debug key and may not update an existing installation."
+            gradle :app:assembleDebug
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
