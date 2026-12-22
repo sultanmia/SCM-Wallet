@@ -193,6 +193,27 @@ private fun WalletApp(
         }
     }
 
+    // Load SCM history when the user opens Activity or switches to another wallet.
+    // Lifecycle resume remains responsible for refreshing balances and an already-open Activity page.
+    LaunchedEffect(page, address) {
+        val wallet = address
+        if (page == "Activity" && wallet != null) {
+            activityLoading = true
+            activityError = ""
+            try {
+                transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(wallet) }
+            } catch (e: Exception) {
+                transfers = emptyList()
+                activityError = e.message ?: "Unable to load SCM history."
+            } finally {
+                activityLoading = false
+            }
+        } else if (page == "Activity") {
+            transfers = emptyList()
+            activityError = ""
+        }
+    }
+
     DisposableEffect(lifecycleOwner, page, address) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
