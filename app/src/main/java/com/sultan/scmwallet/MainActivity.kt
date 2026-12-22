@@ -162,6 +162,9 @@ private fun WalletApp(
     var amount by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("SCM") }
     var message by remember { mutableStateOf("") }
+    var transfers by remember { mutableStateOf<List<BscService.ScmTransfer>>(emptyList()) }
+    var activityLoading by remember { mutableStateOf(false) }
+    var activityError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     suspend fun refresh() {
@@ -285,10 +288,49 @@ private fun WalletApp(
                     }
                     "Activity" -> {
                         CardBlock {
-                            Text("Wallet activity", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("Full on-chain history is available in BscScan for the connected address.", color = Color.Gray, fontSize = 13.sp)
-                            if (address != null) Button(onClick = { onOpenUrl("${BscService.EXPLORER}/address/$address") }) { Text("Open wallet history on BscScan") }
-                            else Text("Connect a wallet to view its activity.")
+                            Text("SCM transaction history", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Recent on-chain SCM transfers from the latest 5,000 BNB Smart Chain blocks. BNB transfers are not included here.", color = Color.Gray, fontSize = 12.sp)
+                            if (address == null) {
+                                Text("Connect a wallet to view its activity.")
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        scope.launch {
+                                            activityLoading = true
+                                            activityError = ""
+                                            try {
+                                                transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(address!!) }
+                                            } catch (e: Exception) {
+                                                activityError = e.message ?: "Unable to load SCM history."
+                                            } finally {
+                                                activityLoading = false
+                                            }
+                                        }
+                                    }, enabled = !activityLoading) { Text("Refresh history") }
+                                    OutlinedButton(onClick = { onOpenUrl("${BscService.EXPLORER}/token/${BscService.SCM_ADDRESS}?a=$address") }) {
+                                        Text("BscScan")
+                                    }
+                                }
+                                if (activityLoading) CircularProgressIndicator()
+                                if (activityError.isNotBlank()) Text(activityError, color = Color(0xFFB42318), fontSize = 12.sp)
+                                if (!activityLoading && activityError.isBlank() && transfers.isEmpty()) {
+                                    Text("Tap Refresh history to load recent SCM transfers.", color = Color.Gray, fontSize = 13.sp)
+                                }
+                                transfers.forEach { tx ->
+                                    Divider(color = Color(0xFFE6ECE8))
+                                    Text(if (tx.incoming) "Received SCM" else "Sent SCM",
+                                        color = if (tx.incoming) Color(0xFF16834A) else Navy,
+                                        fontWeight = FontWeight.Bold)
+                                    Text("${tx.amount} SCM", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (tx.incoming) "From: ${tx.from.take(8)}...${tx.from.takeLast(6)}"
+                                        else "To: ${tx.to.take(8)}...${tx.to.takeLast(6)}",
+                                        color = Color.Gray, fontSize = 12.sp)
+                                    Text("Block: ${tx.blockNumber}", color = Color.Gray, fontSize = 11.sp)
+                                    TextButton(onClick = { onOpenUrl("${BscService.EXPLORER}/tx/${tx.hash}") }) {
+                                        Text("View transaction")
+                                    }
+                                }
+                            }
                         }
                     }
                     "Settings" -> {
