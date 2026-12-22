@@ -123,18 +123,30 @@ object BscService {
         val toHex = "0x" + latest.toString(16)
         val topicAddress = "0x" + walletAddress.removePrefix("0x").lowercase().padStart(64, '0')
 
-        fun readLogs(topics: JSONArray, incoming: Boolean): List<ScmTransfer> {
+        fun readLogs(topics: JSONArray): List<ScmTransfer> {
             val filter = JSONObject().put("address", SCM_ADDRESS)
                 .put("fromBlock", fromHex).put("toBlock", toHex).put("topics", topics)
             val logs = rpcJson("eth_getLogs", JSONArray().put(filter)).optJSONArray("result")
                 ?: error("Invalid transaction history response.")
-            return (0 until logs.length()).mapNotNull { index ->
-                val log = logs.optJSONObject(index) ?: return@mapNotNull null
-                val values = log.optJSONArray("topics") ?: return@mapNotNull null
-                if (values.length() < 3) return@mapNotNull null
-                val from = "0x" + values.optString(1).takeLast(40)
-                val to = "0x" + values.optString(2).takeLast(40)
-                val raw = parseHexQuantity(log.optString("data"))
+            return (0 until logs.length()).map { index ->
+                val log = logs.optJSONObject(index) ?: error("Malformed transaction log.")
+                val values = log.optJSONArray("topics") ?: error("Transaction log has no topics.")
+                require(values.length() == 3 && values.optString(0).equals(TRANSFER_TOPIC, true)) {
+                    "Unexpected event in SCM transaction history."
+                }
+                val fromTopic = values.optString(1)
+                val toTopic = values.optString(2)
+                require(fromTopic.matches(Regex("^0x[0-9a-fA-F]{64}$")) &&
+                    toTopic.matches(Regex("^0x[0-9a-fA-F]{64}$"))) {
+                    "Invalid wallet address in transaction log."
+                }
+                val from = "0x" + fromTopic.takeLast(40)
+                val to = "0x" + toTopic.takeLast(40)
+                val data = log.optString("data")
+                require(data.matches(Regex("^0x[0-9a-fA-F]{64}$"))) {
+                    "Invalid SCM transfer amount in transaction log."
+                }
+                val raw = parseHexQuantity(data)
                 val hash = log.optString("transactionHash")
                 val logIndex = log.optString("logIndex")
                 require(hash.matches(Regex("^0x[0-9a-fA-F]{64}$"))) { "Invalid transaction hash in history response." }
@@ -152,8 +164,8 @@ object BscService {
             }
         }
 
-        val outgoing = readLogs(JSONArray().put(TRANSFER_TOPIC).put(topicAddress), false)
-        val incoming = readLogs(JSONArray().put(TRANSFER_TOPIC).put(JSONObject.NULL).put(topicAddress), true)
+        val outgoing = readLogs(JSONArray().put(TRANSFER_TOPIC).put(topicAddress))
+        val incoming = readLogs(JSONArray().put(TRANSFER_TOPIC).put(JSONObject.NULL).put(topicAddress))
         // A transaction can contain multiple ERC-20 Transfer events. Keep each event,
         // while removing the duplicate self-transfer log returned by both filters.
         return (outgoing + incoming)
