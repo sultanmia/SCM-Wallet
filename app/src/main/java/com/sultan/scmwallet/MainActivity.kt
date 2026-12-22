@@ -28,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -39,7 +42,6 @@ import com.reown.appkit.client.models.request.Request as WalletRequest
 import com.reown.appkit.ui.appKitGraph
 import com.reown.appkit.ui.openAppKit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -166,6 +168,7 @@ private fun WalletApp(
     var activityLoading by remember { mutableStateOf(false) }
     var activityError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     suspend fun refresh() {
         loading = true
@@ -190,9 +193,29 @@ private fun WalletApp(
         }
     }
 
-    LaunchedEffect(Unit) {
-        delay(700)
-        refresh()
+    DisposableEffect(lifecycleOwner, page, address) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    refresh()
+                    val wallet = address
+                    if (page == "Activity" && wallet != null) {
+                        activityLoading = true
+                        activityError = ""
+                        try {
+                            transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(wallet) }
+                        } catch (e: Exception) {
+                            transfers = emptyList()
+                            activityError = e.message ?: "Unable to load SCM history."
+                        } finally {
+                            activityLoading = false
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(page, address) {
