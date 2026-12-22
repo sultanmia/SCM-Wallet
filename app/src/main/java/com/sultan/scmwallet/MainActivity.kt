@@ -197,15 +197,22 @@ private fun WalletApp(
 
     LaunchedEffect(page, address) {
         val wallet = address
-        if (page == "Activity" && wallet != null) {
-            activityLoading = true
-            activityError = ""
-            try {
-                transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(wallet) }
-            } catch (e: Exception) {
-                activityError = e.message ?: "Unable to load SCM history."
-            } finally {
+        if (page == "Activity") {
+            if (wallet == null) {
+                transfers = emptyList()
+                activityError = ""
                 activityLoading = false
+            } else {
+                activityLoading = true
+                activityError = ""
+                try {
+                    transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(wallet) }
+                } catch (e: Exception) {
+                    transfers = emptyList()
+                    activityError = e.message ?: "Unable to load SCM history."
+                } finally {
+                    activityLoading = false
+                }
             }
         }
     }
@@ -304,7 +311,7 @@ private fun WalletApp(
                     "Activity" -> {
                         CardBlock {
                             Text("SCM transaction history", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("Recent on-chain SCM transfers from the latest 5,000 BNB Smart Chain blocks. BNB transfers are not included here.", color = Color.Gray, fontSize = 12.sp)
+                            Text("Recent on-chain SCM transfers from the latest 5,000 BNB Smart Chain blocks. BNB transfers are not included. History loads automatically when this page opens.", color = Color.Gray, fontSize = 12.sp)
                             if (address == null) {
                                 Text("Connect a wallet to view its activity.")
                             } else {
@@ -329,7 +336,7 @@ private fun WalletApp(
                                 if (activityLoading) CircularProgressIndicator()
                                 if (activityError.isNotBlank()) Text(activityError, color = Color(0xFFB42318), fontSize = 12.sp)
                                 if (!activityLoading && activityError.isBlank() && transfers.isEmpty()) {
-                                    Text("Tap Refresh history to load recent SCM transfers.", color = Color.Gray, fontSize = 13.sp)
+                                    Text("No SCM transfers found in the scanned block range.", color = Color.Gray, fontSize = 13.sp)
                                 }
                                 transfers.forEach { tx ->
                                     Divider(color = Color(0xFFE6ECE8))
