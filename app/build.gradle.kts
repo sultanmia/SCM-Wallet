@@ -55,6 +55,7 @@ dependencies {
     implementation("androidx.compose.material:material-navigation")
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
 
     implementation(platform("com.reown:android-bom:1.6.17"))
     implementation("com.reown:android-core")
