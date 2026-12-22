@@ -134,22 +134,30 @@ object BscService {
                 val from = "0x" + values.optString(1).takeLast(40)
                 val to = "0x" + values.optString(2).takeLast(40)
                 val raw = parseHexQuantity(log.optString("data"))
+                val hash = log.optString("transactionHash")
+                val logIndex = log.optString("logIndex")
+                require(hash.matches(Regex("^0x[0-9a-fA-F]{64}$"))) { "Invalid transaction hash in history response." }
+                require(logIndex.matches(Regex("^0x[0-9a-fA-F]+$"))) { "Invalid log index in history response." }
                 ScmTransfer(
-                    hash = log.optString("transactionHash"),
+                    hash = hash,
                     from = from,
                     to = to,
                     amount = BigDecimal(raw).divide(BigDecimal.TEN.pow(18))
                         .stripTrailingZeros().toPlainString(),
                     blockNumber = parseHexQuantity(log.optString("blockNumber")),
-                    incoming = incoming
+                    incoming = to.equals(walletAddress, ignoreCase = true)
                 )
             }
         }
 
         val outgoing = readLogs(JSONArray().put(TRANSFER_TOPIC).put(topicAddress), false)
         val incoming = readLogs(JSONArray().put(TRANSFER_TOPIC).put(JSONObject.NULL).put(topicAddress), true)
-        return (outgoing + incoming).distinctBy { it.hash }
-            .sortedByDescending { it.blockNumber }.take(30)
+        // A transaction can contain multiple ERC-20 Transfer events. Keep each event,
+        // while removing the duplicate self-transfer log returned by both filters.
+        return (outgoing + incoming)
+            .distinctBy { "${it.hash.lowercase()}:${it.from.lowercase()}:${it.to.lowercase()}:${it.amount}:${it.blockNumber}" }
+            .sortedWith(compareByDescending<ScmTransfer> { it.blockNumber }.thenByDescending { it.hash })
+            .take(30)
     }
 
 }
