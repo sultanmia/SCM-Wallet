@@ -195,6 +195,21 @@ private fun WalletApp(
         refresh()
     }
 
+    LaunchedEffect(page, address) {
+        val wallet = address
+        if (page == "Activity" && wallet != null) {
+            activityLoading = true
+            activityError = ""
+            try {
+                transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(wallet) }
+            } catch (e: Exception) {
+                activityError = e.message ?: "Unable to load SCM history."
+            } finally {
+                activityLoading = false
+            }
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
