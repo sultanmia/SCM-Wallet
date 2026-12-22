@@ -26,6 +26,30 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        create("ciDebug") {
+            val keystorePath = providers.gradleProperty("SCM_KEYSTORE_PATH").orNull
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = providers.gradleProperty("SCM_STORE_PASSWORD").orNull
+                keyAlias = providers.gradleProperty("SCM_KEY_ALIAS").orNull
+                keyPassword = providers.gradleProperty("SCM_KEY_PASSWORD").orNull
+                require(!storePassword.isNullOrBlank() && !keyAlias.isNullOrBlank() &&
+                    !keyPassword.isNullOrBlank()) {
+                    "All SCM signing Gradle properties must be supplied together."
+                }
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (providers.gradleProperty("SCM_KEYSTORE_PATH").isPresent) {
+                signingConfig = signingConfigs.getByName("ciDebug")
+            }
+        }
+    }
+
     packaging {
         jniLibs {
             pickFirsts += setOf(
