@@ -83,4 +83,73 @@ object BscService {
         }
         return "0xa9059cbb" + recipient.padStart(64, '0') + units.toString(16).padStart(64, '0')
     }
+
+    data class ScmTransfer(
+        val hash: String,
+        val from: String,
+        val to: String,
+        val amount: String,
+        val blockNumber: BigInteger,
+        val incoming: Boolean
+    )
+
+    private const val TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+    private fun rpcJson(method: String, params: JSONArray): JSONObject {
+        val payload = JSONObject().put("jsonrpc", "2.0").put("id", 2)
+            .put("method", method).put("params", params)
+        val request = Request.Builder().url(RPC_URL)
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("BNB Smart Chain RPC error: HTTP ${response.code}")
+            val body = response.body?.string() ?: error("Empty RPC response")
+            val result = JSONObject(body)
+            if (result.has("error") && !result.isNull("error")) {
+                error(result.optJSONObject("error")?.optString("message") ?: "RPC request failed")
+            }
+            require(result.optString("jsonrpc") == "2.0" && result.has("result")) {
+                "Invalid RPC response."
+            }
+            return result
+        }
+    }
+
+    fun getScmTransfers(walletAddress: String): List<ScmTransfer> {
+        require(walletAddress.matches(Regex("^0x[a-fA-F0-9]{40}$"))) { "Invalid wallet address." }
+        val latest = parseHexQuantity(rpc("eth_blockNumber", JSONArray()))
+        val fromBlock = (latest - BigInteger.valueOf(5000)).max(BigInteger.ZERO)
+        val fromHex = "0x" + fromBlock.toString(16)
+        val toHex = "0x" + latest.toString(16)
+        val topicAddress = "0x" + walletAddress.removePrefix("0x").lowercase().padStart(64, '0')
+
+        fun readLogs(topics: JSONArray, incoming: Boolean): List<ScmTransfer> {
+            val filter = JSONObject().put("address", SCM_ADDRESS)
+                .put("fromBlock", fromHex).put("toBlock", toHex).put("topics", topics)
+            val logs = rpcJson("eth_getLogs", JSONArray().put(filter)).optJSONArray("result")
+                ?: error("Invalid transaction history response.")
+            return (0 until logs.length()).mapNotNull { index ->
+                val log = logs.optJSONObject(index) ?: return@mapNotNull null
+                val values = log.optJSONArray("topics") ?: return@mapNotNull null
+                if (values.length() < 3) return@mapNotNull null
+                val from = "0x" + values.optString(1).takeLast(40)
+                val to = "0x" + values.optString(2).takeLast(40)
+                val raw = parseHexQuantity(log.optString("data"))
+                ScmTransfer(
+                    hash = log.optString("transactionHash"),
+                    from = from,
+                    to = to,
+                    amount = BigDecimal(raw).divide(BigDecimal.TEN.pow(18))
+                        .stripTrailingZeros().toPlainString(),
+                    blockNumber = parseHexQuantity(log.optString("blockNumber")),
+                    incoming = incoming
+                )
+            }
+        }
+
+        val outgoing = readLogs(JSONArray().put(TRANSFER_TOPIC).put(topicAddress), false)
+        val incoming = readLogs(JSONArray().put(TRANSFER_TOPIC).put(JSONObject.NULL).put(topicAddress), true)
+        return (outgoing + incoming).distinctBy { it.hash }
+            .sortedByDescending { it.blockNumber }.take(30)
+    }
+
 }
