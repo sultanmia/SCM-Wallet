@@ -1,47 +1,47 @@
 # SCM Wallet — Development Roadmap
 
-This roadmap distinguishes existing repository functionality from work that remains planned. It is a planning document, not a promise that future milestones are complete.
+This document separates features present in the current source from work that remains incomplete. Automated CI success is not equivalent to physical-device validation, an independent audit, or production readiness.
 
-## Current baseline
+## Current implementation
 
-The current Android source includes Reown AppKit wallet connection, BNB Smart Chain configuration (chain ID 56), BNB and SCM balance reads, BNB and SCM transfer request preparation for signing by the connected wallet, receive address and QR display, and explorer links for token and address activity.
+- [x] Reown AppKit external-wallet connection integration.
+- [x] BNB Smart Chain configuration (chain ID 56).
+- [x] BNB and SCM balance reads.
+- [x] SCM and BNB transfer request preparation for external-wallet approval.
+- [x] Receive address and QR-code display.
+- [x] Recent SCM Transfer-event history from the latest 5,000 blocks (up to 30 events).
+- [x] Balance refresh on app resume and Activity refresh when the Activity page is active.
+- [x] Unit tests for hex quantities, recipient validation, transfer encoding, zero values, and 18-decimal precision.
+- [x] CI unit-test and debug-APK workflow.
 
-The Activity screen currently links to BscScan; an in-app transaction list is not implemented in the reviewed source.
+## Remaining release work
 
-## Milestone 1 — Stabilize the current build
+### Signing, packaging, and installation
+- [ ] Establish a stable signing identity using protected GitHub Actions Secrets; never commit a keystore or passwords.
+- [ ] Confirm whether the installed copy on the user's device was signed with a compatible key before attempting an in-place update. If signatures differ, Android requires removal of the old app before installing the newly signed package; local app data may be cleared.
+- [ ] Add and validate the Gradle Wrapper for reproducible builds.
+- [ ] Test clean installation and upgrade behavior on physical Android devices.
+- [ ] Produce a signed release build only after signing configuration and release checks are complete.
 
-- [ ] Confirm reproducible debug and release builds on a clean Android Studio environment.
-- [ ] Add and validate the Gradle Wrapper.
-- [ ] Verify CI uses compatible Android SDK platforms and build tooling.
-- [ ] Test installation and upgrade behavior across supported Android versions.
-- [ ] Confirm wallet connect, disconnect, deep-link return, and network-switch behavior on physical devices.
+### Wallet and transaction validation
+- [ ] Test connect, reconnect, disconnect, network switching, and WalletConnect deep-link return on physical devices.
+- [ ] Verify SCM and BNB transfers with controlled test amounts and confirm mined transaction status.
+- [ ] Add transaction-hash tracking and clear pending, submitted, confirmed, rejected, and failed states.
+- [ ] Add robust handling for low balance, insufficient gas, RPC timeouts, rate limits, and chain reorganization.
+- [ ] Validate balance and transaction behavior against more than one trusted RPC source.
 
-## Milestone 2 — Transaction correctness
+### History and product limitations
+- [ ] Current Activity history is SCM-only and limited to the latest 5,000 blocks; BNB native transfers are not included.
+- [ ] Select and validate a reliable indexing provider before promising complete history or adding BNB transaction indexing.
+- [ ] Add pagination and resilient handling for provider log-range limits.
 
-- [ ] Add unit tests for address validation, amount parsing, 18-decimal token precision, and ABI transfer encoding.
-- [ ] Reject amounts with unsupported precision rather than silently truncating them.
-- [ ] Add explicit balance and fee checks where reliably available.
-- [ ] Improve pending, submitted, confirmed, rejected, and failed transaction states.
-- [ ] Verify the transaction hash and final status against the chain before reporting success.
-- [ ] Test malformed RPC responses, timeouts, unavailable endpoints, and rate limits.
-
-## Milestone 3 — Security and privacy
-
-- [ ] Complete a threat model for wallet connection, deep links, RPC traffic, and transaction approval.
-- [ ] Review dependency versions and build configuration.
-- [ ] Validate all incoming deep links and wallet callback paths.
-- [ ] Review logging and ensure no secrets or sensitive wallet material are logged.
-- [ ] Document RPC provider data exposure and privacy implications.
-- [ ] Arrange an independent security review before handling meaningful user funds.
-
-## Milestone 4 — Product readiness
-
-- [ ] Add a clear app version, support channel, privacy notice, and user-facing risk disclosure.
-- [ ] Improve accessibility, loading states, empty states, and error messages.
-- [ ] Add a genuine in-app transaction history only after choosing and validating a reliable indexing source.
-- [ ] Prepare signed release builds and a repeatable release process.
-- [ ] Publish installation and recovery guidance.
+### Security and privacy
+- [ ] Complete a threat model covering wallet connection, deep links, RPC traffic, and transaction approval.
+- [ ] Review dependencies, app permissions, logging, and build configuration.
+- [ ] Complete physical-device deep-link and transaction-flow testing.
+- [ ] Publish a privacy notice and a clear support/security contact.
+- [ ] Arrange an independent security assessment before production use.
 
 ## Release gate
 
-Do not describe the wallet as audited or production-ready until the relevant independent review, test evidence, and release checks are complete. Any change to the SCM contract address or supported chain must be reviewed and reflected consistently in code, documentation, and release notes.
+Do not describe SCM Wallet as audited or production-ready until the independent review, physical-device tests, signing setup, and release checks are complete. Any change to the SCM contract address or supported chain must be reviewed and reflected consistently in code and documentation.
