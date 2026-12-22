@@ -90,6 +90,7 @@ object BscService {
         val to: String,
         val amount: String,
         val blockNumber: BigInteger,
+        val logIndex: String,
         val incoming: Boolean
     )
 
@@ -145,6 +146,7 @@ object BscService {
                     amount = BigDecimal(raw).divide(BigDecimal.TEN.pow(18))
                         .stripTrailingZeros().toPlainString(),
                     blockNumber = parseHexQuantity(log.optString("blockNumber")),
+                    logIndex = logIndex,
                     incoming = to.equals(walletAddress, ignoreCase = true)
                 )
             }
@@ -155,7 +157,7 @@ object BscService {
         // A transaction can contain multiple ERC-20 Transfer events. Keep each event,
         // while removing the duplicate self-transfer log returned by both filters.
         return (outgoing + incoming)
-            .distinctBy { "${it.hash.lowercase()}:${it.from.lowercase()}:${it.to.lowercase()}:${it.amount}:${it.blockNumber}" }
+            .distinctBy { "${it.hash.lowercase()}:${it.logIndex.lowercase()}" }
             .sortedWith(compareByDescending<ScmTransfer> { it.blockNumber }.thenByDescending { it.hash })
             .take(30)
     }
