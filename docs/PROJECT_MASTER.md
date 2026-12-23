@@ -126,9 +126,13 @@ Keep the contact handle and community channel clearly distinguished. Publish a c
 | P2 | Design liquidity plan and verify lock mechanism | Approved plan and on-chain evidence after execution |
 | P2 | Expand community and ecosystem partnerships | Documented activity and verifiable partnerships |
 
-## 10. Immediate next actions
+## 10. Token holder reconciliation
 
-1. Build a dated, evidence-backed token holder and allocation reconciliation. This is the most important prerequisite for credible grant and exchange submissions.
+A supplied BscScan holder CSV dated 17 December 2026 reconciled arithmetically to 500,000,000 SCM across four addresses: 499,970,000 SCM in the largest address and 10,000 SCM in each of three smaller addresses. The project owner stated that all four addresses are personally controlled, but beneficial ownership has not been independently verified. A separate earlier 470,000,000 SCM Binance Wallet balance statement conflicts with the CSV by 29,970,000 SCM and remains unexplained. These are historical figures, not current verified balances. See [Token Holder Reconciliation](TOKEN_HOLDER_RECONCILIATION.md) for the full record and evidence needed to close the discrepancy.
+
+## 11. Immediate next actions
+
+1. Obtain a fresh holder export and transaction hashes/dates to explain the 29,970,000 SCM discrepancy.
 2. Prepare a contract security-review scope and shortlist qualified independent auditors or reviewers; do not imply an audit has started until formally engaged.
 3. Review SCM Wallet source against its roadmap and produce a technical readiness checklist.
 4. Prepare a reusable grant evidence pack using the project overview, whitepaper v1.2, wallet status, budget, milestones, and official channels.
