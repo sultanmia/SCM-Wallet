@@ -347,6 +347,7 @@ private fun WalletApp(
                                             try {
                                                 transfers = withContext(Dispatchers.IO) { BscService.getScmTransfers(address!!) }
                                             } catch (e: Exception) {
+                                                transfers = emptyList()
                                                 activityError = e.message ?: "Unable to load SCM history."
                                             } finally {
                                                 activityLoading = false
