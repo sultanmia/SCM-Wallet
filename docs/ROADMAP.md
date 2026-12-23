@@ -1,6 +1,6 @@
 # SCM Wallet — Development Roadmap
 
-This document separates features present in the current source from work that remains incomplete. Automated CI success is not equivalent to physical-device validation, an independent audit, or production readiness.
+This document separates implemented source features, engineering documentation, and work that still requires code changes or hands-on validation. A successful CI run is not equivalent to physical-device validation, an independent audit, or production readiness.
 
 ## Current implementation
 
@@ -13,35 +13,52 @@ This document separates features present in the current source from work that re
 - [x] Balance refresh on app resume and Activity refresh when the Activity page is active.
 - [x] Unit tests for hex quantities, recipient validation, transfer encoding, zero values, and 18-decimal precision.
 - [x] CI unit-test and debug-APK workflow.
+- [x] Failed balance/history refresh clears stale values rather than presenting old data as current.
 
-## Remaining release work
+## Engineering documentation
 
-### Signing, packaging, and installation
-- [ ] Establish a stable signing identity using protected GitHub Actions Secrets; never commit a keystore or passwords.
-- [ ] Confirm whether the installed copy on the user's device was signed with a compatible key before attempting an in-place update. If signatures differ, Android requires removal of the old app before installing the newly signed package; local app data may be cleared.
-- [ ] Add and validate the Gradle Wrapper for reproducible builds.
-- [ ] Test clean installation and upgrade behavior on physical Android devices.
-- [ ] Produce a signed release build only after signing configuration and release checks are complete.
+- [x] Initial threat model documented in [THREAT_MODEL.md](THREAT_MODEL.md). This is an internal review aid, not an independent assessment.
+- [x] Privacy notice draft prepared in [PRIVACY_NOTICE_DRAFT.md](PRIVACY_NOTICE_DRAFT.md). It must be checked against runtime behavior and third-party SDK policies before publication.
+- [x] Security policy explains that the app is unaudited and gives user-safety guidance.
 
-### Wallet and transaction validation
-- [ ] Test connect, reconnect, disconnect, network switching, and WalletConnect deep-link return on physical devices.
-- [ ] Verify SCM and BNB transfers with controlled test amounts and confirm mined transaction status.
-- [ ] Add transaction-hash tracking and clear pending, submitted, confirmed, rejected, and failed states.
-- [ ] Add robust handling for low balance, insufficient gas, RPC timeouts, rate limits, and chain reorganization.
-- [ ] Validate balance and transaction behavior against more than one trusted RPC source.
+## Remaining engineering work
 
-### History and product limitations
-- [ ] Current Activity history is SCM-only and limited to the latest 5,000 blocks; BNB native transfers are not included.
+### Transaction lifecycle
+- [ ] Capture the transaction hash returned by the connected-wallet flow, after confirming the exact AppKit callback contract.
+- [ ] Display submitted, pending, confirmed, rejected, reverted, and failed states without implying that request submission means transaction success.
+- [ ] Track receipts and handle timeouts, dropped transactions, and chain reorganizations.
+- [ ] Add tests for callback errors, malformed hashes, receipt status, and lifecycle transitions.
+
+### RPC resilience and data quality
+- [ ] Add bounded retry/backoff and a fallback strategy using independently operated, trusted BNB Chain RPC providers.
+- [ ] Compare chain ID / latest block and critical reads across providers; do not silently treat a provider response as authoritative.
+- [ ] Handle provider rate limits, log-range limits, malformed responses, and temporary outages.
+- [ ] Add balance/history freshness indicators and clear retry behavior.
+- [ ] Validate against independent RPC sources and a block explorer during controlled testing.
+
+### History limitations
+- [ ] Activity currently covers SCM Transfer events only, up to 30 results in the latest 5,000 blocks. BNB native transfers are not included.
 - [ ] Select and validate a reliable indexing provider before promising complete history or adding BNB transaction indexing.
 - [ ] Add pagination and resilient handling for provider log-range limits.
 
-### Security and privacy
-- [ ] Complete a threat model covering wallet connection, deep links, RPC traffic, and transaction approval.
-- [ ] Review dependencies, app permissions, logging, and build configuration.
-- [ ] Complete physical-device deep-link and transaction-flow testing.
-- [ ] Publish a privacy notice and a clear support/security contact.
-- [ ] Arrange an independent security assessment before production use.
+### Android and release validation
+- [ ] Validate connect, reconnect, disconnect, chain switching, and WalletConnect deep-link return on physical devices.
+- [ ] Review custom-scheme deep-link handling and exported activity behavior on supported Android versions.
+- [ ] Add and validate the Gradle Wrapper for reproducible builds.
+- [ ] Review dependency versions, vulnerabilities, permissions, logging, backup behavior, and build provenance.
+- [ ] Establish a stable signing identity using protected GitHub Actions Secrets. Signing setup remains deferred.
+- [ ] Verify upgrade compatibility before any in-place update. Do not uninstall an existing app as a troubleshooting step because local data may be lost.
+- [ ] Publish a finalized privacy notice with a verified support/privacy contact.
 
-## Release gate
+### Independent assurance
+- [ ] Complete physical-device transaction-flow tests with controlled amounts.
+- [ ] Obtain an independent security assessment and resolve findings.
+- [ ] Do not describe SCM Wallet as audited or production-ready until these gates and release checks are complete.
 
-Do not describe SCM Wallet as audited or production-ready until the independent review, physical-device tests, signing setup, and release checks are complete. Any change to the SCM contract address or supported chain must be reviewed and reflected consistently in code and documentation.
+## Current known limitations
+
+- One public BNB Chain RPC endpoint is configured; provider fallback is not implemented.
+- Transaction hash tracking and mined-receipt lifecycle are not implemented.
+- Activity history is SCM-only, limited to the latest 5,000 blocks and up to 30 displayed events.
+- The app has not completed independent security assessment or full physical-device validation.
+- Release signing identity and reproducible Gradle Wrapper setup remain deferred.
