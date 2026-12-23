@@ -187,6 +187,9 @@ private fun WalletApp(
                 scm = "—"
             }
         } catch (e: Exception) {
+            // Do not leave previously fetched balances on screen after a failed refresh.
+            bnb = "—"
+            scm = "—"
             message = e.message ?: "Unable to load wallet data."
         } finally {
             loading = false
