@@ -15,36 +15,76 @@ object BscService {
     const val SCM_ADDRESS = "0x1bcb0cd9b738265894b3763b9459182b60c88eab"
     const val CHAIN_ID = "eip155:56"
     const val EXPLORER = "https://bscscan.com"
+    private const val BSC_CHAIN_HEX = "0x38"
+
+    // Primary and fallback public endpoints. The chain ID is checked on each
+    // endpoint before its response is trusted; no endpoint is treated as infallible.
+    private val rpcEndpoints = listOf(
+        RPC_URL,
+        "https://bsc-dataseed1.binance.org/",
+        "https://bsc-dataseed2.binance.org/",
+        "https://bsc-rpc.publicnode.com"
+    ).distinct()
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
         .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-    private fun rpc(method: String, params: JSONArray): String {
+    internal fun isBscRpcChainId(value: String): Boolean =
+        value.equals(BSC_CHAIN_HEX, ignoreCase = true) || value.equals("0x00038", ignoreCase = true)
+
+    private fun requestRpc(endpoint: String, method: String, params: JSONArray): JSONObject {
         val payload = JSONObject()
             .put("jsonrpc", "2.0")
             .put("id", 1)
             .put("method", method)
             .put("params", params)
         val request = Request.Builder()
-            .url(RPC_URL)
+            .url(endpoint)
             .post(payload.toString().toRequestBody(jsonType))
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("BNB Smart Chain RPC error: HTTP ${response.code}")
+            if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body?.string() ?: error("Empty RPC response")
             val result = JSONObject(body)
+            require(result.optString("jsonrpc") == "2.0" && result.has("result")) {
+                "Invalid RPC response."
+            }
             if (result.has("error") && !result.isNull("error")) {
                 val rpcError = result.optJSONObject("error")
                 error(rpcError?.optString("message")?.takeIf { !it.isNullOrBlank() } ?: "RPC request failed")
             }
-            require(result.optString("jsonrpc") == "2.0") { "Invalid RPC response version." }
-            val value = result.optString("result")
-            require(value.matches(Regex("^0x[0-9a-fA-F]+$"))) { "Invalid RPC result quantity." }
-            return value
+            return result
         }
+    }
+
+    private fun rpcJson(method: String, params: JSONArray): JSONObject {
+        var lastError: Exception? = null
+        for (endpoint in rpcEndpoints) {
+            try {
+                val chain = requestRpc(endpoint, "eth_chainId", JSONArray())
+                    .optString("result")
+                require(isBscRpcChainId(chain)) { "RPC endpoint returned an unexpected chain ID." }
+                return requestRpc(endpoint, method, params)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw IllegalStateException(
+            "All BNB Smart Chain RPC providers failed. Check your connection and retry.",
+            lastError
+        )
+    }
+
+    private fun rpc(method: String, params: JSONArray): String {
+        val value = rpcJson(method, params).optString("result")
+        require(value.matches(Regex("^0x[0-9a-fA-F]+$"))) {
+            "Invalid RPC result quantity."
+        }
+        return value
     }
 
     fun getBnbBalance(address: String): String {
@@ -95,25 +135,6 @@ object BscService {
     )
 
     private const val TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
-
-    private fun rpcJson(method: String, params: JSONArray): JSONObject {
-        val payload = JSONObject().put("jsonrpc", "2.0").put("id", 2)
-            .put("method", method).put("params", params)
-        val request = Request.Builder().url(RPC_URL)
-            .post(payload.toString().toRequestBody(jsonType)).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("BNB Smart Chain RPC error: HTTP ${response.code}")
-            val body = response.body?.string() ?: error("Empty RPC response")
-            val result = JSONObject(body)
-            if (result.has("error") && !result.isNull("error")) {
-                error(result.optJSONObject("error")?.optString("message") ?: "RPC request failed")
-            }
-            require(result.optString("jsonrpc") == "2.0" && result.has("result")) {
-                "Invalid RPC response."
-            }
-            return result
-        }
-    }
 
     fun getScmTransfers(walletAddress: String): List<ScmTransfer> {
         require(walletAddress.matches(Regex("^0x[a-fA-F0-9]{40}$"))) { "Invalid wallet address." }
