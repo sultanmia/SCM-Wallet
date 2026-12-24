@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
                     onSuccess = { result ->
                         when (result) {
                             is com.reown.appkit.client.models.request.SentRequestResult.WalletConnect -> {
-                                PendingWalletTransactionCallbacks.callbacks[result.requestId] = { response ->
+                                PendingWalletTransactionCallbacks.register(result.requestId) { response ->
                                     runOnUiThread {
                                         if (response == null) {
                                             done("Wallet approval request expired. No confirmation was received.")
