@@ -32,6 +32,14 @@ class BscServiceTest {
     }
 
     @Test
+    fun acceptsOnlyThirtyTwoByteTransactionHashes() {
+        assertEquals(true, BscService.isTransactionHash("0x" + "a".repeat(64)))
+        assertEquals(false, BscService.isTransactionHash("0x" + "a".repeat(63)))
+        assertEquals(false, BscService.isTransactionHash("0x" + "g".repeat(64)))
+        assertEquals(false, BscService.isTransactionHash("a".repeat(64)))
+    }
+
+    @Test
     fun convertsSmallestScmUnitToWei() {
         assertEquals("1", BscService.toWei("0.000000000000000001"))
     }
