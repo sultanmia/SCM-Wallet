@@ -40,6 +40,38 @@ class BscServiceTest {
     }
 
     @Test
+    fun parsesSuccessfulTransactionReceipt() {
+        val receipt = BscService.parseTransactionReceipt(
+            org.json.JSONObject().put("status", "0x1").put("blockNumber", "0x10")
+        )
+        assertEquals(true, receipt?.successful)
+        assertEquals(java.math.BigInteger("16"), receipt?.blockNumber)
+    }
+
+    @Test
+    fun parsesRevertedTransactionReceipt() {
+        val receipt = BscService.parseTransactionReceipt(
+            org.json.JSONObject().put("status", "0x0").put("blockNumber", "0x20")
+        )
+        assertEquals(false, receipt?.successful)
+        assertEquals(java.math.BigInteger("32"), receipt?.blockNumber)
+    }
+
+    @Test
+    fun acceptsMissingReceiptAsPending() {
+        assertEquals(null, BscService.parseTransactionReceipt(null))
+    }
+
+    @Test
+    fun rejectsMalformedTransactionReceipt() {
+        assertThrows(IllegalStateException::class.java) {
+            BscService.parseTransactionReceipt(
+                org.json.JSONObject().put("status", "0x2").put("blockNumber", "0x10")
+            )
+        }
+    }
+
+    @Test
     fun convertsSmallestScmUnitToWei() {
         assertEquals("1", BscService.toWei("0.000000000000000001"))
     }
