@@ -43,7 +43,10 @@ import com.reown.appkit.ui.appKitGraph
 import com.reown.appkit.ui.openAppKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.math.BigInteger
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,9 +56,46 @@ private val Canvas = Color(0xFFF2F7F3)
 private val Gold = Color(0xFFE5B84B)
 
 class MainActivity : ComponentActivity() {
+    private val pendingTransactionCallbacks = ConcurrentHashMap<Long, (String) -> Unit>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppKit.register(this)
+        AppKit.setDelegate(object : AppKit.ModalDelegate {
+            override fun onSessionApproved(approvedSession: Modal.Model.ApprovedSession) {}
+            override fun onSessionRejected(rejectedSession: Modal.Model.RejectedSession) {}
+            override fun onSessionUpdate(updatedSession: Modal.Model.UpdatedSession) {}
+            override fun onSessionEvent(sessionEvent: Modal.Model.SessionEvent) {}
+            override fun onSessionExtend(session: Modal.Model.Session) {}
+            override fun onSessionDelete(deletedSession: Modal.Model.DeletedSession) {}
+
+            override fun onSessionRequestResponse(response: Modal.Model.SessionRequestResponse) {
+                val callback = pendingTransactionCallbacks.remove(response.result.id) ?: return
+                runOnUiThread {
+                    when (val result = response.result) {
+                        is Modal.Model.JsonRpcResponse.JsonRpcResult -> {
+                            val hash = result.result as? String
+                            if (hash != null && BscService.isTransactionHash(hash)) {
+                                trackTransaction(hash, callback)
+                            } else {
+                                callback("Wallet response did not contain a valid transaction hash. Verify the transaction in your wallet.")
+                            }
+                        }
+                        is Modal.Model.JsonRpcResponse.JsonRpcError -> {
+                            callback("Transaction was not submitted: ${result.message}")
+                        }
+                    }
+                }
+            }
+
+            override fun onProposalExpired(proposal: Modal.Model.ExpiredProposal) {}
+            override fun onRequestExpired(request: Modal.Model.ExpiredRequest) {
+                val callback = pendingTransactionCallbacks.remove(request.id)
+                runOnUiThread { callback?.invoke("Wallet approval request expired. No confirmation was received.") }
+            }
+            override fun onConnectionStateChange(state: Modal.Model.ConnectionState) {}
+            override fun onError(error: Modal.Model.Error) {}
+        })
         setContent {
             MaterialTheme {
                 val bottomSheetNavigator = rememberBottomSheetNavigator()
@@ -111,7 +151,17 @@ class MainActivity : ComponentActivity() {
                 val params = JSONArray().put(tx).toString()
                 AppKit.request(
                     WalletRequest(method = "eth_sendTransaction", params = params, chainId = BscService.CHAIN_ID),
-                    onSuccess = { _: com.reown.appkit.client.models.request.SentRequestResult -> done("Transaction request sent. Confirm it in your connected wallet.") },
+                    onSuccess = { result ->
+                        when (result) {
+                            is com.reown.appkit.client.models.request.SentRequestResult.WalletConnect -> {
+                                pendingTransactionCallbacks[result.requestId] = done
+                                done("Request sent to your wallet. Waiting for wallet approval…")
+                            }
+                            is com.reown.appkit.client.models.request.SentRequestResult.Coinbase -> {
+                                done("Request handed to the connected wallet. Transaction hash tracking is unavailable for this connector response; verify the result in your wallet.")
+                            }
+                        }
+                    },
                     onError = { done("Wallet request failed: ${it.message ?: "Unknown error"}") }
                 )
             } catch (e: ArithmeticException) {
@@ -119,6 +169,42 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 done(e.message ?: "Unable to prepare transaction.")
             }
+        }
+    }
+
+    private fun trackTransaction(hash: String, update: (String) -> Unit) {
+        update("Transaction submitted: $hash. Waiting for on-chain confirmation…")
+        lifecycleScope.launch {
+            val deadline = System.currentTimeMillis() + 120_000L
+            var lastReceipt: BscService.TransactionReceipt? = null
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    val receipt = withContext(Dispatchers.IO) { BscService.getTransactionReceipt(hash) }
+                    if (receipt != null) {
+                        lastReceipt = receipt
+                        if (!receipt.successful) {
+                            update("Transaction reverted on-chain: $hash")
+                            return@launch
+                        }
+                        val latest = withContext(Dispatchers.IO) { BscService.getLatestBlockNumber() }
+                        val confirmations = latest.subtract(receipt.blockNumber).add(BigInteger.ONE)
+                        if (confirmations >= BigInteger.valueOf(3)) {
+                            update("Confirmed on-chain (3+ block confirmations): $hash")
+                            return@launch
+                        }
+                        update("Included in a block; waiting for 3 confirmations ($confirmations/3): $hash")
+                    } else {
+                        update("Transaction submitted; waiting to be included in a block: $hash")
+                    }
+                } catch (_: Exception) {
+                    update("Transaction submitted; temporarily unable to check confirmation. Retrying… $hash")
+                }
+                delay(4_000L)
+            }
+            update(
+                if (lastReceipt != null) "Transaction is included but confirmation depth is still pending. Check BscScan: $hash"
+                else "Confirmation is still pending or unavailable. Do not resend without checking BscScan: $hash"
+            )
         }
     }
 
