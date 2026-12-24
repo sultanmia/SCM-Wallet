@@ -6,6 +6,19 @@ import org.junit.Test
 
 class BscServiceTest {
     @Test
+    fun acceptsBnbSmartChainRpcChainId() {
+        assertEquals(true, BscService.isBscRpcChainId("0x38"))
+        assertEquals(true, BscService.isBscRpcChainId("0X38"))
+    }
+
+    @Test
+    fun rejectsWrongRpcChainId() {
+        assertEquals(false, BscService.isBscRpcChainId("0x1"))
+        assertEquals(false, BscService.isBscRpcChainId("0x89"))
+        assertEquals(false, BscService.isBscRpcChainId("56"))
+        assertEquals(false, BscService.isBscRpcChainId(""))
+    }
+    @Test
     fun parsesValidRpcHexQuantity() {
         assertEquals(java.math.BigInteger("1000000000000000000"), BscService.parseHexQuantity("0xde0b6b3a7640000"))
         assertEquals(java.math.BigInteger.ZERO, BscService.parseHexQuantity("0x0"))
