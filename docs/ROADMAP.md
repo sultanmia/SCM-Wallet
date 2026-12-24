@@ -29,7 +29,8 @@ This document separates implemented source features, engineering documentation, 
 - [x] Poll transaction receipts, distinguish reverted receipts, and wait for at least three block confirmations before showing confirmed.
 - [x] Show pending/unavailable states without treating request submission as transaction success; after the polling window, instruct users to verify before resending.
 - [x] Add automated tests for valid/reverted/missing/malformed receipt parsing and transaction hash validation.
-- [ ] Add automated tests for callback correlation, dropped transactions, and chain-reorganization handling.
+- [x] Add JVM tests for request-ID correlation, unknown IDs, expiry handling, and at-most-once callback delivery.
+- [ ] Add automated tests for dropped transactions and chain-reorganization handling.
 - [ ] Validate WalletConnect approval/rejection and receipt polling with a controlled physical-device transaction. Coinbase connector tracking remains unsupported by this implementation.
 
 ### RPC resilience and data quality
