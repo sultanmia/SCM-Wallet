@@ -111,11 +111,8 @@ object BscService {
 
     data class TransactionReceipt(val successful: Boolean, val blockNumber: BigInteger)
 
-    fun getTransactionReceipt(hash: String): TransactionReceipt? {
-        require(isTransactionHash(hash)) { "Invalid transaction hash." }
-        val result = rpcJson("eth_getTransactionReceipt", JSONArray().put(hash)).opt("result")
-        if (result == null || result == JSONObject.NULL) return null
-        val receipt = result as? JSONObject ?: error("Invalid transaction receipt response.")
+    internal fun parseTransactionReceipt(receipt: JSONObject?): TransactionReceipt? {
+        if (receipt == null) return null
         val status = receipt.optString("status")
         val successful = when (status.lowercase()) {
             "0x1" -> true
@@ -124,6 +121,14 @@ object BscService {
         }
         val blockNumber = parseHexQuantity(receipt.optString("blockNumber"))
         return TransactionReceipt(successful, blockNumber)
+    }
+
+    fun getTransactionReceipt(hash: String): TransactionReceipt? {
+        require(isTransactionHash(hash)) { "Invalid transaction hash." }
+        val result = rpcJson("eth_getTransactionReceipt", JSONArray().put(hash)).opt("result")
+        if (result == null || result == JSONObject.NULL) return null
+        val receipt = result as? JSONObject ?: error("Invalid transaction receipt response.")
+        return parseTransactionReceipt(receipt)
     }
 
     fun getLatestBlockNumber(): BigInteger =
