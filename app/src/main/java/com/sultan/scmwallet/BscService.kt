@@ -106,6 +106,29 @@ object BscService {
         return BigInteger(value.substring(2), 16)
     }
 
+    internal fun isTransactionHash(value: String): Boolean =
+        value.matches(Regex("^0x[0-9a-fA-F]{64}$"))
+
+    data class TransactionReceipt(val successful: Boolean, val blockNumber: BigInteger)
+
+    fun getTransactionReceipt(hash: String): TransactionReceipt? {
+        require(isTransactionHash(hash)) { "Invalid transaction hash." }
+        val result = rpcJson("eth_getTransactionReceipt", JSONArray().put(hash)).opt("result")
+        if (result == null || result == JSONObject.NULL) return null
+        val receipt = result as? JSONObject ?: error("Invalid transaction receipt response.")
+        val status = receipt.optString("status")
+        val successful = when (status.lowercase()) {
+            "0x1" -> true
+            "0x0" -> false
+            else -> error("Transaction receipt has an invalid status.")
+        }
+        val blockNumber = parseHexQuantity(receipt.optString("blockNumber"))
+        return TransactionReceipt(successful, blockNumber)
+    }
+
+    fun getLatestBlockNumber(): BigInteger =
+        parseHexQuantity(rpc("eth_blockNumber", JSONArray()))
+
     // Reject precision beyond 18 decimals instead of silently rounding a transfer down.
     fun toWei(amount: String): String {
         val value = BigDecimal(amount)
