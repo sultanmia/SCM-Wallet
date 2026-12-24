@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-tests-${{ github.ref }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
