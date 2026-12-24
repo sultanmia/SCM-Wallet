@@ -162,8 +162,10 @@ class MainActivity : ComponentActivity() {
             while (System.currentTimeMillis() < deadline) {
                 try {
                     val receipt = withContext(Dispatchers.IO) { BscService.getTransactionReceipt(hash) }
+                    // A receipt can disappear during a short reorganization; do not
+                    // retain an old inclusion as if it were still canonical.
+                    lastReceipt = receipt
                     if (receipt != null) {
-                        lastReceipt = receipt
                         if (!receipt.successful) {
                             update("Transaction reverted on-chain: $hash")
                             return@launch
