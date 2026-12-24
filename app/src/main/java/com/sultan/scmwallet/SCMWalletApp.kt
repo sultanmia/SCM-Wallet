@@ -8,6 +8,11 @@ import com.reown.android.relay.ConnectionType
 import com.reown.appkit.client.AppKit
 import com.reown.appkit.client.Modal
 import com.reown.appkit.presets.AppKitChainsPresets
+import java.util.concurrent.ConcurrentHashMap
+
+internal object PendingWalletTransactionCallbacks {
+    val callbacks = ConcurrentHashMap<Long, (Modal.Model.SessionRequestResponse?) -> Unit>()
+}
 
 class SCMWalletApp : Application() {
     override fun onCreate() {
@@ -35,9 +40,34 @@ class SCMWalletApp : Application() {
             }
         )
 
-        AppKit.initialize(Modal.Params.Init(core = CoreClient)) { error ->
-            Log.e("SCMWallet", "Reown AppKit initialization failed: $error")
-        }
+        AppKit.initialize(
+            init = Modal.Params.Init(core = CoreClient),
+            onSuccess = {
+                // Register the AppKit delegate once for the application process.
+                AppKit.setDelegate(object : AppKit.ModalDelegate {
+                    override fun onSessionApproved(approvedSession: Modal.Model.ApprovedSession) {}
+                    override fun onSessionRejected(rejectedSession: Modal.Model.RejectedSession) {}
+                    override fun onSessionUpdate(updatedSession: Modal.Model.UpdatedSession) {}
+                    override fun onSessionEvent(sessionEvent: Modal.Model.SessionEvent) {}
+                    override fun onSessionExtend(session: Modal.Model.Session) {}
+                    override fun onSessionDelete(deletedSession: Modal.Model.DeletedSession) {}
+                    override fun onSessionRequestResponse(response: Modal.Model.SessionRequestResponse) {
+                        PendingWalletTransactionCallbacks.callbacks.remove(response.result.id)?.invoke(response)
+                    }
+                    override fun onProposalExpired(proposal: Modal.Model.ExpiredProposal) {}
+                    override fun onRequestExpired(request: Modal.Model.ExpiredRequest) {
+                        PendingWalletTransactionCallbacks.callbacks.remove(request.id)?.invoke(null)
+                    }
+                    override fun onConnectionStateChange(state: Modal.Model.ConnectionState) {}
+                    override fun onError(error: Modal.Model.Error) {
+                        Log.e("SCMWallet", "Reown AppKit error: $error")
+                    }
+                })
+            },
+            onError = { error ->
+                Log.e("SCMWallet", "Reown AppKit initialization failed: $error")
+            }
+        )
 
         AppKitChainsPresets.ethChains["56"]?.let { bsc ->
             AppKit.setChains(listOf(bsc))
