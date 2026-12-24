@@ -46,7 +46,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.math.BigInteger
-import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -56,46 +55,9 @@ private val Canvas = Color(0xFFF2F7F3)
 private val Gold = Color(0xFFE5B84B)
 
 class MainActivity : ComponentActivity() {
-    private val pendingTransactionCallbacks = ConcurrentHashMap<Long, (String) -> Unit>()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppKit.register(this)
-        AppKit.setDelegate(object : AppKit.ModalDelegate {
-            override fun onSessionApproved(approvedSession: Modal.Model.ApprovedSession) {}
-            override fun onSessionRejected(rejectedSession: Modal.Model.RejectedSession) {}
-            override fun onSessionUpdate(updatedSession: Modal.Model.UpdatedSession) {}
-            override fun onSessionEvent(sessionEvent: Modal.Model.SessionEvent) {}
-            override fun onSessionExtend(session: Modal.Model.Session) {}
-            override fun onSessionDelete(deletedSession: Modal.Model.DeletedSession) {}
-
-            override fun onSessionRequestResponse(response: Modal.Model.SessionRequestResponse) {
-                val callback = pendingTransactionCallbacks.remove(response.result.id) ?: return
-                runOnUiThread {
-                    when (val result = response.result) {
-                        is Modal.Model.JsonRpcResponse.JsonRpcResult -> {
-                            val hash = result.result as? String
-                            if (hash != null && BscService.isTransactionHash(hash)) {
-                                trackTransaction(hash, callback)
-                            } else {
-                                callback("Wallet response did not contain a valid transaction hash. Verify the transaction in your wallet.")
-                            }
-                        }
-                        is Modal.Model.JsonRpcResponse.JsonRpcError -> {
-                            callback("Transaction was not submitted: ${result.message}")
-                        }
-                    }
-                }
-            }
-
-            override fun onProposalExpired(proposal: Modal.Model.ExpiredProposal) {}
-            override fun onRequestExpired(request: Modal.Model.ExpiredRequest) {
-                val callback = pendingTransactionCallbacks.remove(request.id)
-                runOnUiThread { callback?.invoke("Wallet approval request expired. No confirmation was received.") }
-            }
-            override fun onConnectionStateChange(state: Modal.Model.ConnectionState) {}
-            override fun onError(error: Modal.Model.Error) {}
-        })
         setContent {
             MaterialTheme {
                 val bottomSheetNavigator = rememberBottomSheetNavigator()
@@ -154,7 +116,27 @@ class MainActivity : ComponentActivity() {
                     onSuccess = { result ->
                         when (result) {
                             is com.reown.appkit.client.models.request.SentRequestResult.WalletConnect -> {
-                                pendingTransactionCallbacks[result.requestId] = done
+                                PendingWalletTransactionCallbacks.callbacks[result.requestId] = { response ->
+                                    runOnUiThread {
+                                        if (response == null) {
+                                            done("Wallet approval request expired. No confirmation was received.")
+                                        } else {
+                                            when (val rpcResult = response.result) {
+                                                is Modal.Model.JsonRpcResponse.JsonRpcResult -> {
+                                                    val hash = rpcResult.result as? String
+                                                    if (hash != null && BscService.isTransactionHash(hash)) {
+                                                        trackTransaction(hash, done)
+                                                    } else {
+                                                        done("Wallet response did not contain a valid transaction hash. Verify the transaction in your wallet.")
+                                                    }
+                                                }
+                                                is Modal.Model.JsonRpcResponse.JsonRpcError -> {
+                                                    done("Transaction was not submitted: ${rpcResult.message}")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 done("Request sent to your wallet. Waiting for wallet approval…")
                             }
                             is com.reown.appkit.client.models.request.SentRequestResult.Coinbase -> {
