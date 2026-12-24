@@ -30,7 +30,8 @@ This document separates implemented source features, engineering documentation, 
 - [ ] Add tests for callback errors, malformed hashes, receipt status, and lifecycle transitions.
 
 ### RPC resilience and data quality
-- [ ] Add bounded retry/backoff and a fallback strategy using independently operated, trusted BNB Chain RPC providers.
+- [x] Add sequential fallback across configured public BNB Chain RPC endpoints, with a per-endpoint Chain ID 56 check and bounded request timeouts. This improves availability but is not a guarantee of independent provider operation.
+- [ ] Add measured retry/backoff and validate endpoint diversity, reliability, and rate limits.
 - [ ] Compare chain ID / latest block and critical reads across providers; do not silently treat a provider response as authoritative.
 - [ ] Handle provider rate limits, log-range limits, malformed responses, and temporary outages.
 - [ ] Add balance/history freshness indicators and clear retry behavior.
@@ -57,7 +58,7 @@ This document separates implemented source features, engineering documentation, 
 
 ## Current known limitations
 
-- One public BNB Chain RPC endpoint is configured; provider fallback is not implemented.
+- Multiple public BNB Chain RPC endpoints are configured with Chain ID validation and bounded per-request timeouts; provider independence and live reliability still require validation.
 - Transaction hash tracking and mined-receipt lifecycle are not implemented.
 - Activity history is SCM-only, limited to the latest 5,000 blocks and up to 30 displayed events.
 - The app has not completed independent security assessment or full physical-device validation.
