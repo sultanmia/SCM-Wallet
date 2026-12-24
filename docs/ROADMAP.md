@@ -24,10 +24,12 @@ This document separates implemented source features, engineering documentation, 
 ## Remaining engineering work
 
 ### Transaction lifecycle
-- [ ] Capture the transaction hash returned by the connected-wallet flow, after confirming the exact AppKit callback contract.
-- [ ] Display submitted, pending, confirmed, rejected, reverted, and failed states without implying that request submission means transaction success.
-- [ ] Track receipts and handle timeouts, dropped transactions, and chain reorganizations.
-- [ ] Add tests for callback errors, malformed hashes, receipt status, and lifecycle transitions.
+- [x] Confirm the Reown AppKit response contract: WalletConnect send requests expose a request ID; the delegate response carries the JSON-RPC result/hash.
+- [x] Correlate WalletConnect request IDs with responses and reject malformed transaction hashes.
+- [x] Poll transaction receipts, distinguish reverted receipts, and wait for at least three block confirmations before showing confirmed.
+- [x] Show pending/unavailable states without treating request submission as transaction success; after the polling window, instruct users to verify before resending.
+- [ ] Add automated tests for receipt parsing, callback correlation, dropped transactions, and chain-reorganization handling.
+- [ ] Validate WalletConnect approval/rejection and receipt polling with a controlled physical-device transaction. Coinbase connector tracking remains unsupported by this implementation.
 
 ### RPC resilience and data quality
 - [x] Add sequential fallback across configured public BNB Chain RPC endpoints, with a per-endpoint Chain ID 56 check and bounded request timeouts. This improves availability but is not a guarantee of independent provider operation.
@@ -59,7 +61,7 @@ This document separates implemented source features, engineering documentation, 
 ## Current known limitations
 
 - Multiple public BNB Chain RPC endpoints are configured with Chain ID validation and bounded per-request timeouts; provider independence and live reliability still require validation.
-- Transaction hash tracking and mined-receipt lifecycle are not implemented.
+- WalletConnect transaction response/hash correlation and receipt polling are implemented in source; Coinbase connector tracking and physical-device lifecycle validation remain outstanding.
 - Activity history is SCM-only, limited to the latest 5,000 blocks and up to 30 displayed events.
 - The app has not completed independent security assessment or full physical-device validation.
 - Release signing identity and reproducible Gradle Wrapper setup remain deferred.
