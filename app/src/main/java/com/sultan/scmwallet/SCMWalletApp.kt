@@ -10,8 +10,34 @@ import com.reown.appkit.client.Modal
 import com.reown.appkit.presets.AppKitChainsPresets
 import java.util.concurrent.ConcurrentHashMap
 
+internal class PendingRequestRegistry<T> {
+    private val callbacks = ConcurrentHashMap<Long, (T?) -> Unit>()
+
+    fun register(requestId: Long, callback: (T?) -> Unit) {
+        callbacks[requestId] = callback
+    }
+
+    fun complete(requestId: Long, value: T?) {
+        callbacks.remove(requestId)?.invoke(value)
+    }
+
+    fun expire(requestId: Long) {
+        callbacks.remove(requestId)?.invoke(null)
+    }
+
+    internal fun pendingCount(): Int = callbacks.size
+}
+
 internal object PendingWalletTransactionCallbacks {
-    val callbacks = ConcurrentHashMap<Long, (Modal.Model.SessionRequestResponse?) -> Unit>()
+    private val registry = PendingRequestRegistry<Modal.Model.SessionRequestResponse>()
+
+    fun register(requestId: Long, callback: (Modal.Model.SessionRequestResponse?) -> Unit) =
+        registry.register(requestId, callback)
+
+    fun complete(response: Modal.Model.SessionRequestResponse) =
+        registry.complete(response.result.id, response)
+
+    fun expire(requestId: Long) = registry.expire(requestId)
 }
 
 class SCMWalletApp : Application() {
@@ -52,11 +78,11 @@ class SCMWalletApp : Application() {
                     override fun onSessionExtend(session: Modal.Model.Session) {}
                     override fun onSessionDelete(deletedSession: Modal.Model.DeletedSession) {}
                     override fun onSessionRequestResponse(response: Modal.Model.SessionRequestResponse) {
-                        PendingWalletTransactionCallbacks.callbacks.remove(response.result.id)?.invoke(response)
+                        PendingWalletTransactionCallbacks.complete(response)
                     }
                     override fun onProposalExpired(proposal: Modal.Model.ExpiredProposal) {}
                     override fun onRequestExpired(request: Modal.Model.ExpiredRequest) {
-                        PendingWalletTransactionCallbacks.callbacks.remove(request.id)?.invoke(null)
+                        PendingWalletTransactionCallbacks.expire(request.id)
                     }
                     override fun onConnectionStateChange(state: Modal.Model.ConnectionState) {}
                     override fun onError(error: Modal.Model.Error) {
