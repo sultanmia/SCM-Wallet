@@ -54,7 +54,6 @@ class BscServiceTest {
     }
 
     @Test
-    @Test
     fun rejectsMalformedTransactionReceipt() {
         assertThrows(IllegalStateException::class.java) {
             BscService.parseTransactionReceipt("0x2", "0x10")
@@ -114,4 +113,47 @@ class BscServiceTest {
         }
     }
 
+}
+
+
+class PendingRequestRegistryTest {
+    @Test
+    fun correlatesResponseWithMatchingRequestId() {
+        val registry = PendingRequestRegistry<String>()
+        var received: String? = null
+        registry.register(42L) { received = it }
+        registry.complete(42L, "tx-hash")
+        assertEquals("tx-hash", received)
+        assertEquals(0, registry.pendingCount())
+    }
+
+    @Test
+    fun ignoresResponseForUnknownRequestId() {
+        val registry = PendingRequestRegistry<String>()
+        var received: String? = null
+        registry.register(42L) { received = it }
+        registry.complete(7L, "wrong-request")
+        assertEquals(null, received)
+        assertEquals(1, registry.pendingCount())
+    }
+
+    @Test
+    fun expiresOnlyMatchingRequestAndDeliversNull() {
+        val registry = PendingRequestRegistry<String>()
+        var expired: Boolean? = false
+        registry.register(42L) { expired = it == null }
+        registry.expire(42L)
+        assertEquals(true, expired)
+        assertEquals(0, registry.pendingCount())
+    }
+
+    @Test
+    fun callbackIsInvokedAtMostOnce() {
+        val registry = PendingRequestRegistry<String>()
+        var calls = 0
+        registry.register(42L) { calls++ }
+        registry.complete(42L, "tx-hash")
+        registry.complete(42L, "duplicate")
+        assertEquals(1, calls)
+    }
 }
