@@ -28,7 +28,8 @@ This document separates implemented source features, engineering documentation, 
 - [x] Correlate WalletConnect request IDs with responses and reject malformed transaction hashes.
 - [x] Poll transaction receipts, distinguish reverted receipts, and wait for at least three block confirmations before showing confirmed.
 - [x] Show pending/unavailable states without treating request submission as transaction success; after the polling window, instruct users to verify before resending.
-- [ ] Add automated tests for receipt parsing, callback correlation, dropped transactions, and chain-reorganization handling.
+- [x] Add automated tests for valid/reverted/missing/malformed receipt parsing and transaction hash validation.
+- [ ] Add automated tests for callback correlation, dropped transactions, and chain-reorganization handling.
 - [ ] Validate WalletConnect approval/rejection and receipt polling with a controlled physical-device transaction. Coinbase connector tracking remains unsupported by this implementation.
 
 ### RPC resilience and data quality
