@@ -41,33 +41,23 @@ class BscServiceTest {
 
     @Test
     fun parsesSuccessfulTransactionReceipt() {
-        val receipt = BscService.parseTransactionReceipt(
-            org.json.JSONObject().put("status", "0x1").put("blockNumber", "0x10")
-        )
-        assertEquals(true, receipt?.successful)
-        assertEquals(java.math.BigInteger("16"), receipt?.blockNumber)
+        val receipt = BscService.parseTransactionReceipt("0x1", "0x10")
+        assertEquals(true, receipt.successful)
+        assertEquals(java.math.BigInteger("16"), receipt.blockNumber)
     }
 
     @Test
     fun parsesRevertedTransactionReceipt() {
-        val receipt = BscService.parseTransactionReceipt(
-            org.json.JSONObject().put("status", "0x0").put("blockNumber", "0x20")
-        )
-        assertEquals(false, receipt?.successful)
-        assertEquals(java.math.BigInteger("32"), receipt?.blockNumber)
+        val receipt = BscService.parseTransactionReceipt("0x0", "0x20")
+        assertEquals(false, receipt.successful)
+        assertEquals(java.math.BigInteger("32"), receipt.blockNumber)
     }
 
     @Test
-    fun acceptsMissingReceiptAsPending() {
-        assertEquals(null, BscService.parseTransactionReceipt(null))
-    }
-
     @Test
     fun rejectsMalformedTransactionReceipt() {
         assertThrows(IllegalStateException::class.java) {
-            BscService.parseTransactionReceipt(
-                org.json.JSONObject().put("status", "0x2").put("blockNumber", "0x10")
-            )
+            BscService.parseTransactionReceipt("0x2", "0x10")
         }
     }
 
